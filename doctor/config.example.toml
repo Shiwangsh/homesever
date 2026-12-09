@@ -1,0 +1,21 @@
+# homelab-doctor configuration. Copy to ~/.config/homelab-doctor/config.toml
+# Every key is optional; the defaults match this repo's stacks.
+
+# Where to send alerts. ntfy.sh is free: install the ntfy app, subscribe to a
+# long random topic name, and put the same name here. Treat the topic as a secret.
+notify_url = "https://ntfy.sh/replace-with-a-long-random-topic"
+
+media_path = "/mnt/media"
+min_free_percent = 10
+
+# Set to "" on a machine without an Nvidia GPU.
+gpu_container = "jellyfin"
+
+# Set to false if you don't use Tailscale for remote access.
+tailscale = true
+
+# containers = ["jellyfin", "pihole", "gluetun", "qbittorrent", "prowlarr", "sonarr", "radarr", "bazarr"]
+
+# [endpoints]            # replaces the whole default list when set
+# jellyfin = "http://localhost:8096/health"
+# sonarr   = "http://localhost:8989/ping"

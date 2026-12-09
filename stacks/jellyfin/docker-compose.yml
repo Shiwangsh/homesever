@@ -1,0 +1,25 @@
+# Jellyfin media server with Nvidia NVENC hardware transcoding.
+# Docs: docs/03-jellyfin.md
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host            # TV apps discover the server on the LAN; also reachable over Tailscale
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - ${MEDIA_ROOT:-/mnt/media}:/media   # whole drive: new libraries need no compose change
+    # --- Nvidia GPU block -------------------------------------------------
+    # No Nvidia GPU? Delete `runtime` and `deploy` (CPU transcoding), or for
+    # Intel Quick Sync replace them with:  devices: ["/dev/dri:/dev/dri"]
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # ----------------------------------------------------------------------
+    restart: unless-stopped

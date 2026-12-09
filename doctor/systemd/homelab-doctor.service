@@ -1,0 +1,9 @@
+[Unit]
+Description=Home server health check (homelab-doctor)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/homelab-doctor --notify
+# Exit codes 1 (warning) and 2 (failing) are reported via notification, not as unit failures.
+SuccessExitStatus=1 2

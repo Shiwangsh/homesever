@@ -1,0 +1,28 @@
+# Secrets: only the .env.example templates are committed
+.env
+*.env
+!.env.example
+
+# App state and databases (backed up with scripts/backup.sh, never versioned)
+stacks/*/config/
+stacks/jellyfin/cache/
+stacks/pihole/etc-pihole/
+
+# Backups
+*.tar.gz
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

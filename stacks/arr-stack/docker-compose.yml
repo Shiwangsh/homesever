@@ -1,0 +1,99 @@
+# Library automation stack: VPN tunnel + download client + library managers + subtitles.
+# Docs: docs/05-vpn.md, docs/06-arr-stack.md, docs/07-configure-apps.md, docs/08-bazarr.md
+#
+# Design notes
+# - qBittorrent has no network of its own: it lives inside gluetun's network
+#   namespace, so if the VPN drops it has no route out (kill switch).
+# - qBittorrent, Sonarr, Radarr and Bazarr all see the media drive at /data,
+#   so finished downloads are hardlinked into the library instead of copied.
+
+x-linuxserver: &linuxserver
+  environment:
+    PUID: ${PUID:-1000}
+    PGID: ${PGID:-1000}
+    TZ: ${TZ:-America/New_York}
+  restart: unless-stopped
+
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3        # pinned: :latest tracks the v4 branch, where port-forwarding internals change
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - "8090:8090"   # qBittorrent web UI (published here because qBittorrent lives inside gluetun)
+    volumes:
+      - ./config/gluetun:/gluetun
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?set WIREGUARD_PRIVATE_KEY in .env}
+      SERVER_COUNTRIES: ${VPN_COUNTRY:-United States}
+      PORT_FORWARD_ONLY: "on"
+      VPN_PORT_FORWARDING: "on"
+      # Push Proton's (random) forwarded port into qBittorrent every time the tunnel connects.
+      # Runs inside gluetun, which ships wget but not curl.
+      VPN_PORT_FORWARDING_UP_COMMAND: >-
+        /bin/sh -c 'wget -O- -nv --retry-connrefused
+        --post-data "json={\"listen_port\":{{PORT}}}"
+        http://127.0.0.1:8090/api/v2/app/setPreferences'
+      TZ: ${TZ:-America/New_York}
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-America/New_York}
+      WEBUI_PORT: 8090
+    volumes:
+      - ./config/qbittorrent:/config
+      - ${MEDIA_ROOT:-/mnt/media}:/data
+    restart: unless-stopped
+
+  prowlarr:
+    <<: *linuxserver
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    ports:
+      - "9696:9696"
+    volumes:
+      - ./config/prowlarr:/config
+
+  sonarr:
+    <<: *linuxserver
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    ports:
+      - "8989:8989"
+    volumes:
+      - ./config/sonarr:/config
+      - ${MEDIA_ROOT:-/mnt/media}:/data
+
+  radarr:
+    <<: *linuxserver
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    ports:
+      - "7878:7878"
+    volumes:
+      - ./config/radarr:/config
+      - ${MEDIA_ROOT:-/mnt/media}:/data
+
+  bazarr:
+    <<: *linuxserver
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    ports:
+      - "6767:6767"
+    volumes:
+      - ./config/bazarr:/config
+      - ${MEDIA_ROOT:-/mnt/media}:/data   # same path as Sonarr/Radarr, so no path mapping needed
